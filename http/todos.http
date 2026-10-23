@@ -1,0 +1,246 @@
+### Tests manuels de l'API — extension VS Code "REST Client" (humao.rest-client)
+### Cliquer sur "Send Request" au-dessus de chaque requête.
+### Pré-requis : docker compose up -d   puis   npm run start:dev
+
+@baseUrl = http://localhost:3002
+@v1 = {{baseUrl}}/v1/todos
+@v2 = {{baseUrl}}/v2/todos
+
+
+############################################################
+# Ex. 1-3 — CommonModule + injection de uuid
+############################################################
+
+### Génère un uuid via DemoService -> provider UUID du CommonModule
+GET {{baseUrl}}/demo/uuid
+
+
+############################################################
+# Ex. 6 — Validation à l'ajout (attendu : 400 + messages perso)
+############################################################
+
+### name trop court + description trop courte
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "ab",
+  "description": "court"
+}
+
+### name trop long (> 10)
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "unNomBeaucoupTropLong",
+  "description": "Une description valide"
+}
+
+### champs obligatoires manquants
+POST {{v2}}
+Content-Type: application/json
+
+{}
+
+### champ inconnu -> rejeté (forbidNonWhitelisted)
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "Courses",
+  "description": "Acheter du pain et du lait",
+  "status": "En cours"
+}
+
+
+############################################################
+# Ex. 9 — addTodo v2 (base de données) — attendu : 201
+############################################################
+
+# @name createTodo
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "Courses",
+  "description": "Acheter du pain et du lait"
+}
+
+### L'id du todo créé ci-dessus est réutilisé dans les requêtes suivantes
+@todoId = {{createTodo.response.body.$.id}}
+
+### Quelques todos de plus pour la recherche / pagination / stats
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "Sport",
+  "description": "Courir 5km au parc"
+}
+
+###
+POST {{v2}}
+Content-Type: application/json
+
+{
+  "name": "Lecture",
+  "description": "Lire un livre sur NestJS"
+}
+
+
+############################################################
+# Ex. 15 — Récupérer par id
+############################################################
+
+### existe -> 200
+GET {{v2}}/{{todoId}}
+
+### n'existe pas -> 404
+GET {{v2}}/999999
+
+### id non numérique -> 400 (ParseIntPipe)
+GET {{v2}}/abc
+
+
+############################################################
+# Ex. 6.2 + 10 — updateTodo (aucun champ obligatoire)
+############################################################
+
+### changer le statut -> 200, updatedAt change, createdAt non
+PATCH {{v2}}/{{todoId}}
+Content-Type: application/json
+
+{
+  "status": "En cours"
+}
+
+### statut invalide -> 400
+PATCH {{v2}}/{{todoId}}
+Content-Type: application/json
+
+{
+  "status": "Fini"
+}
+
+### taille toujours contrôlée -> 400
+PATCH {{v2}}/{{todoId}}
+Content-Type: application/json
+
+{
+  "name": "ab"
+}
+
+### Ex. 7 — createdAt ne peut pas être modifié -> 400
+PATCH {{v2}}/{{todoId}}
+Content-Type: application/json
+
+{
+  "createdAt": "2000-01-01"
+}
+
+### todo inexistant -> 404
+PATCH {{v2}}/999999
+Content-Type: application/json
+
+{
+  "name": "Rien"
+}
+
+
+############################################################
+# Ex. 13 — Stats par statut (une seule requête SQL)
+############################################################
+
+GET {{v2}}/stats
+
+
+############################################################
+# Ex. 14, 16, 17 — Liste, recherche, pagination
+############################################################
+
+### tous (page 1, limit 10 par défaut)
+GET {{v2}}
+
+### name OU description contient "pain"
+GET {{v2}}?search=pain
+
+### filtre par statut seul
+GET {{v2}}?status=En%20cours
+
+### recherche ET statut
+GET {{v2}}?search=ur&status=En%20cours
+
+### pagination
+GET {{v2}}?page=2&limit=2
+
+### page invalide -> 400
+GET {{v2}}?page=0
+
+### statut invalide -> 400
+GET {{v2}}?status=Fini
+
+
+############################################################
+# Ex. 12 — Soft delete + restore
+############################################################
+
+### soft delete -> 200, deletedAt rempli
+DELETE {{v2}}/{{todoId}}/soft
+
+### n'apparaît plus -> 404 (et absent de la liste / des stats)
+GET {{v2}}/{{todoId}}
+
+### restore -> 200, deletedAt = null
+PATCH {{v2}}/{{todoId}}/restore
+
+### restore d'un todo non supprimé -> 404
+PATCH {{v2}}/{{todoId}}/restore
+
+
+############################################################
+# Ex. 11 — Suppression définitive
+############################################################
+
+### -> 204
+DELETE {{v2}}/{{todoId}}
+
+### déjà supprimé -> 404
+DELETE {{v2}}/{{todoId}}
+
+
+############################################################
+# Ex. 9 — Version 1 (en mémoire, id = uuid)
+############################################################
+
+# @name createMemoryTodo
+POST {{v1}}
+Content-Type: application/json
+
+{
+  "name": "Memoire",
+  "description": "Version en memoire v1"
+}
+
+###
+@memoryId = {{createMemoryTodo.response.body.$.id}}
+
+###
+GET {{v1}}
+
+###
+GET {{v1}}/{{memoryId}}
+
+###
+PATCH {{v1}}/{{memoryId}}
+Content-Type: application/json
+
+{
+  "status": "Terminé"
+}
+
+### id qui n'est pas un uuid -> 400 (ParseUUIDPipe)
+GET {{v1}}/123
+
+###
+DELETE {{v1}}/{{memoryId}}
