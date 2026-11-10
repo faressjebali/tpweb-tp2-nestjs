@@ -1,7 +1,10 @@
+# Nom de projet fixe : le volume s'appelle tp1_mysql_data quel que soit le dossier.
+name: tp1
+
 services:
   mysql:
     image: mysql:8.4
-    container_name: todo-mysql
+    container_name: tp1-mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MYSQL_DATABASE: ${DB_NAME}
