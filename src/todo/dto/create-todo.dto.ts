@@ -27,5 +27,4 @@ export class CreateTodoDto {
   @IsOptional()
   @IsEnum(StatusEnum, { message: ErrorMessages.isEnum })
   status?: StatusEnum;
-
 }

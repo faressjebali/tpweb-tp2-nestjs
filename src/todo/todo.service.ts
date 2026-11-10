@@ -56,11 +56,8 @@ export class TodoService {
   }
 
   async updateTodo(id: number, dto: UpdateTodoDto): Promise<TodoEntity> {
-    const todo = await this.todoRepository.preload({ id, ...dto });
-    if (!todo) {
-      throw new NotFoundException(todoNotFoundMessage(id));
-    }
-    return this.todoRepository.save(todo);
+    const todo = await this.getTodoById(id);
+    return this.todoRepository.save(this.todoRepository.merge(todo, dto));
   }
 
   async deleteTodo(id: number): Promise<void> {

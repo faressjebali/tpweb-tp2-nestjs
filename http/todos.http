@@ -50,7 +50,7 @@ Content-Type: application/json
 {
   "name": "Courses",
   "description": "Acheter du pain et du lait",
-  "status": "En cours"
+  "priority": "haute"
 }
 
 
