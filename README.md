@@ -1,11 +1,15 @@
-# TP1 NestJS — API Todo
+# TP2 NestJS
+
+Suite du [TP1](https://github.com/faressjebali/tpweb-tp1) : ce projet part de l'API Todo du TP1.
+
+## API Todo (TP1)
 
 API de gestion de todos en deux versions :
 
 - **v1** (`/v1/todos`) : stockage en mémoire, id = uuid.
 - **v2** (`/v2/todos`) : persistance MySQL via TypeORM, id auto-incrémenté.
 
-L'énoncé du TP est dans [`docs/enonce-tp1.pdf`](docs/enonce-tp1.pdf).
+Énoncés : [`docs/enonce-tp1.pdf`](docs/enonce-tp1.pdf) et [`docs/enonce-tp2.pdf`](docs/enonce-tp2.pdf).
 
 ## Structure
 
