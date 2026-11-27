@@ -13,14 +13,14 @@ import { TODO_CONSTRAINTS } from '../todo.constants.js';
 export class CreateTodoDto {
   @IsNotEmpty({ message: ErrorMessages.required })
   @IsString({ message: ErrorMessages.isString })
-  @MinLength(TODO_CONSTRAINTS.name.min, { message: ErrorMessages.minLength })
-  @MaxLength(TODO_CONSTRAINTS.name.max, { message: ErrorMessages.maxLength })
+  @MinLength(TODO_CONSTRAINTS.name.min, { message: ErrorMessages.length })
+  @MaxLength(TODO_CONSTRAINTS.name.max, { message: ErrorMessages.length })
   name: string;
 
   @IsNotEmpty({ message: ErrorMessages.required })
   @IsString({ message: ErrorMessages.isString })
   @MinLength(TODO_CONSTRAINTS.description.min, {
-    message: ErrorMessages.minLength,
+    message: ErrorMessages.length,
   })
   description: string;
 

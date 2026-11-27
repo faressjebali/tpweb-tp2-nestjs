@@ -6,7 +6,10 @@ import { CommonModule } from './common/common.module.js';
 import { DemoModule } from './demo/demo.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CvModule } from './cv/cv.module.js';
+import { SkillModule } from './skill/skill.module.js';
 import { TodoModule } from './todo/todo.module.js';
+import { UserModule } from './user/user.module.js';
 
 @Module({
   imports: [
@@ -30,6 +33,9 @@ import { TodoModule } from './todo/todo.module.js';
     CommonModule,
     DemoModule,
     TodoModule,
+    UserModule,
+    SkillModule,
+    CvModule,
   ],
   controllers: [AppController],
   providers: [

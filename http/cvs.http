@@ -1,0 +1,162 @@
+### TP2 — Gestionnaire de cvs : CRUD des users, skills et cvs.
+### Pré-requis : docker compose up -d   puis   npm run start:dev
+### Données fictives : npm run seed
+
+@baseUrl = http://localhost:3002
+
+
+############################################################
+# Users
+############################################################
+
+# @name createUser
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "username": "fares",
+  "email": "fares@mail.com",
+  "password": "secret123"
+}
+
+###
+@userId = {{createUser.response.body.$.id}}
+
+### validation -> 400
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "username": "a",
+  "email": "pas-un-email",
+  "password": "123"
+}
+
+###
+GET {{baseUrl}}/users
+
+###
+GET {{baseUrl}}/users/{{userId}}
+
+###
+PATCH {{baseUrl}}/users/{{userId}}
+Content-Type: application/json
+
+{
+  "email": "fares.jebali@mail.com"
+}
+
+
+############################################################
+# Skills
+############################################################
+
+# @name createSkill
+POST {{baseUrl}}/skills
+Content-Type: application/json
+
+{
+  "designation": "NestJS"
+}
+
+###
+@skillId = {{createSkill.response.body.$.id}}
+
+# @name createSkill2
+POST {{baseUrl}}/skills
+Content-Type: application/json
+
+{
+  "designation": "Angular"
+}
+
+###
+@skillId2 = {{createSkill2.response.body.$.id}}
+
+###
+GET {{baseUrl}}/skills
+
+###
+PATCH {{baseUrl}}/skills/{{skillId2}}
+Content-Type: application/json
+
+{
+  "designation": "Angular 20"
+}
+
+
+############################################################
+# Cvs (relations : ManyToOne vers User, ManyToMany vers Skill)
+############################################################
+
+# @name createCv
+POST {{baseUrl}}/cvs
+Content-Type: application/json
+
+{
+  "name": "Jebali",
+  "firstname": "Fares",
+  "age": 22,
+  "cin": "12345678",
+  "job": "Etudiant",
+  "path": "uploads/fares.png",
+  "userId": {{userId}},
+  "skillIds": [{{skillId}}, {{skillId2}}]
+}
+
+###
+@cvId = {{createCv.response.body.$.id}}
+
+### validation -> 400 (age, cin, doublons dans skillIds)
+POST {{baseUrl}}/cvs
+Content-Type: application/json
+
+{
+  "name": "Test",
+  "firstname": "Test",
+  "age": 10,
+  "cin": "12ab",
+  "job": "Dev",
+  "userId": {{userId}},
+  "skillIds": [{{skillId}}, {{skillId}}]
+}
+
+### user inexistant -> 404
+POST {{baseUrl}}/cvs
+Content-Type: application/json
+
+{
+  "name": "Test",
+  "firstname": "Test",
+  "age": 30,
+  "cin": "87654321",
+  "job": "Dev",
+  "userId": 999999
+}
+
+### liste (user et skills chargés via eager)
+GET {{baseUrl}}/cvs
+
+###
+GET {{baseUrl}}/cvs/{{cvId}}
+
+### remplacer les skills du cv
+PATCH {{baseUrl}}/cvs/{{cvId}}
+Content-Type: application/json
+
+{
+  "job": "Ingénieur",
+  "skillIds": [{{skillId}}]
+}
+
+### suppression (soft) -> 204 puis 404
+DELETE {{baseUrl}}/cvs/{{cvId}}
+
+###
+GET {{baseUrl}}/cvs/{{cvId}}
+
+###
+DELETE {{baseUrl}}/skills/{{skillId2}}
+
+###
+DELETE {{baseUrl}}/users/{{userId}}

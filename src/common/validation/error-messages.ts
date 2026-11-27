@@ -12,11 +12,17 @@ export const ErrorMessages = {
   isString: ({ property }: ValidationArguments) =>
     `Le champ "${property}" doit être une chaîne de caractères.`,
 
-  minLength: ({ property, constraints }: ValidationArguments) =>
-    `Le champ "${property}" doit contenir au moins ${constraints[0]} caractères.`,
-
-  maxLength: ({ property, constraints }: ValidationArguments) =>
-    `Le champ "${property}" doit contenir au plus ${constraints[0]} caractères.`,
+  /**
+   * Un seul message pour @MinLength et @MaxLength : il s'adapte au champ
+   * et à la contrainte violée (trop court ou trop long).
+   */
+  length: ({ property, value, constraints }: ValidationArguments) => {
+    const limit = constraints[0] as number;
+    const tooShort = typeof value === 'string' && value.length < limit;
+    return `Le champ "${property}" doit contenir au ${
+      tooShort ? 'moins' : 'plus'
+    } ${limit} caractères.`;
+  },
 
   isEnum: ({ property, constraints }: ValidationArguments) =>
     `Le champ "${property}" doit être l'une des valeurs suivantes : ${(
@@ -31,4 +37,20 @@ export const ErrorMessages = {
 
   max: ({ property, constraints }: ValidationArguments) =>
     `Le champ "${property}" doit être inférieur ou égal à ${constraints[0]}.`,
+
+  isEmail: ({ property }: ValidationArguments) =>
+    `Le champ "${property}" doit être une adresse email valide.`,
+
+  isArray: ({ property }: ValidationArguments) =>
+    `Le champ "${property}" doit être un tableau.`,
+
+  arrayUnique: ({ property }: ValidationArguments) =>
+    `Le champ "${property}" ne doit pas contenir de doublons.`,
+
+  cin: ({ property }: ValidationArguments) =>
+    `Le champ "${property}" doit être composé de exactement 8 chiffres.`,
 };
+
+/** Message 404 commun à toutes les ressources. */
+export const notFoundMessage = (resource: string, id: number | string) =>
+  `${resource} d'id ${id} n'existe pas.`;
