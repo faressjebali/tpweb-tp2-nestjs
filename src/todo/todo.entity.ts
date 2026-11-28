@@ -15,4 +15,8 @@ export class TodoEntity extends TimestampEntity {
 
   @Column({ type: 'enum', enum: StatusEnum, default: StatusEnum.EN_ATTENTE })
   status: StatusEnum;
+
+  /** Identifiant du créateur, extrait du token par AuthMiddleware. */
+  @Column()
+  userId: number;
 }

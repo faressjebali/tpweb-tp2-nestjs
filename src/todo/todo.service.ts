@@ -1,12 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Like, Repository } from 'typeorm';
-import { Paginated } from '../common/dto/pagination.dto.js';
+import { Brackets, Repository } from 'typeorm';
+import { Paginated, paginate } from '../common/dto/pagination.dto.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { SearchTodoDto } from './dto/search-todo.dto.js';
 import { UpdateTodoDto } from './dto/update-todo.dto.js';
 import { StatusEnum } from './todo-status.enum.js';
-import { todoNotFoundMessage } from './todo.constants.js';
+import { todoForbiddenMessage, todoNotFoundMessage } from './todo.constants.js';
 import { TodoEntity } from './todo.entity.js';
 
 export type TodoStats = Record<StatusEnum, number>;
@@ -19,32 +23,39 @@ export class TodoService {
     private readonly todoRepository: Repository<TodoEntity>,
   ) {}
 
-  addTodo(dto: CreateTodoDto): Promise<TodoEntity> {
-    return this.todoRepository.save(this.todoRepository.create(dto));
+  /** Le todo est rattaché à l'utilisateur qui l'a créé. */
+  addTodo(dto: CreateTodoDto, userId: number): Promise<TodoEntity> {
+    return this.todoRepository.save(
+      this.todoRepository.create(Object.assign({}, dto, { userId })),
+    );
   }
 
-  /** (name OU description contient `search`) ET status = `status`, paginé. */
-  async getTodos({
+  /**
+   * (name OU description contient `search`) ET status = `status`, paginé.
+   * Les deux critères sont optionnels.
+   */
+  getTodos({
     search,
     status,
-    page,
-    limit,
+    ...pagination
   }: SearchTodoDto): Promise<Paginated<TodoEntity>> {
-    const statusFilter: FindOptionsWhere<TodoEntity> = status ? { status } : {};
-    const where = search
-      ? [
-          { ...statusFilter, name: Like(`%${search}%`) },
-          { ...statusFilter, description: Like(`%${search}%`) },
-        ]
-      : statusFilter;
+    const queryBuilder = this.todoRepository
+      .createQueryBuilder('todo')
+      .orderBy('todo.id', 'ASC');
 
-    const [data, total] = await this.todoRepository.findAndCount({
-      where,
-      order: { id: 'ASC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    if (status) {
+      queryBuilder.andWhere('todo.status = :status', { status });
+    }
+    if (search) {
+      queryBuilder.andWhere(
+        new Brackets((qb) =>
+          qb
+            .where('todo.name LIKE :search', { search: `%${search}%` })
+            .orWhere('todo.description LIKE :search'),
+        ),
+      );
+    }
+    return paginate(queryBuilder, pagination);
   }
 
   async getTodoById(id: number): Promise<TodoEntity> {
@@ -55,32 +66,59 @@ export class TodoService {
     return todo;
   }
 
-  async updateTodo(id: number, dto: UpdateTodoDto): Promise<TodoEntity> {
-    const todo = await this.getTodoById(id);
-    return this.todoRepository.save(this.todoRepository.merge(todo, dto));
-  }
-
-  async deleteTodo(id: number): Promise<void> {
-    const { affected } = await this.todoRepository.delete(id);
-    if (!affected) {
+  async updateTodo(
+    id: number,
+    dto: UpdateTodoDto,
+    userId: number,
+  ): Promise<TodoEntity> {
+    // preload charge le todo existant et y applique les nouvelles valeurs.
+    const todo = await this.todoRepository.preload(Object.assign({ id }, dto));
+    if (!todo) {
       throw new NotFoundException(todoNotFoundMessage(id));
     }
+    this.checkOwner(todo, userId);
+    return this.todoRepository.save(todo);
   }
 
-  async softDeleteTodo(id: number): Promise<TodoEntity> {
-    const todo = await this.getTodoById(id);
+  async deleteTodo(id: number, userId: number): Promise<void> {
+    const todo = await this.findOwnedTodo(id, userId, { withDeleted: true });
+    await this.todoRepository.remove(todo);
+  }
+
+  async softDeleteTodo(id: number, userId: number): Promise<TodoEntity> {
+    const todo = await this.findOwnedTodo(id, userId);
     return this.todoRepository.softRemove(todo);
   }
 
-  async restoreTodo(id: number): Promise<TodoEntity> {
-    const todo = await this.todoRepository.findOne({
-      where: { id },
-      withDeleted: true,
-    });
-    if (!todo?.deletedAt) {
+  async restoreTodo(id: number, userId: number): Promise<TodoEntity> {
+    const todo = await this.findOwnedTodo(id, userId, { withDeleted: true });
+    if (!todo.deletedAt) {
       throw new NotFoundException(todoNotFoundMessage(id));
     }
     return this.todoRepository.recover(todo);
+  }
+
+  /** Récupère un todo et vérifie qu'il appartient bien à `userId`. */
+  private async findOwnedTodo(
+    id: number,
+    userId: number,
+    { withDeleted = false } = {},
+  ): Promise<TodoEntity> {
+    const todo = await this.todoRepository.findOne({
+      where: { id },
+      withDeleted,
+    });
+    if (!todo) {
+      throw new NotFoundException(todoNotFoundMessage(id));
+    }
+    this.checkOwner(todo, userId);
+    return todo;
+  }
+
+  private checkOwner(todo: TodoEntity, userId: number): void {
+    if (todo.userId !== userId) {
+      throw new ForbiddenException(todoForbiddenMessage(todo.id));
+    }
   }
 
   /** Nombre de todos par statut, calculé en une seule requête SQL (GROUP BY). */
