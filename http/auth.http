@@ -1,0 +1,166 @@
+### Branche auth — inscription, login (JWT), routes protégées et rôles.
+### Pré-requis : docker compose up -d, npm run seed (crée admin / admin123), npm run start:dev
+
+@baseUrl = http://localhost:3002
+
+
+############################################################
+# Inscription
+############################################################
+
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "email": "alice@mail.com",
+  "password": "alice123"
+}
+
+### username / email déjà utilisés -> 409
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "email": "alice@mail.com",
+  "password": "alice123"
+}
+
+### impossible de choisir son rôle -> 400
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "pirate",
+  "email": "pirate@mail.com",
+  "password": "pirate123",
+  "role": "admin"
+}
+
+
+############################################################
+# Login : renvoie { access_token } (à vérifier sur https://jwt.io)
+############################################################
+
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "alice",
+  "password": "alice123"
+}
+
+###
+@userToken = {{loginUser.response.body.$.access_token}}
+
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "admin@mail.com",
+  "password": "admin123"
+}
+
+###
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+
+### mauvais mot de passe -> 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "alice",
+  "password": "mauvais"
+}
+
+
+############################################################
+# Cvs : le user connecté devient propriétaire
+############################################################
+
+### non connecté -> 401
+GET {{baseUrl}}/cvs
+
+# @name createCv
+POST {{baseUrl}}/cvs
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "name": "Alice",
+  "firstname": "Wonder",
+  "age": 25,
+  "cin": "11112222",
+  "job": "Développeuse",
+  "skillIds": [1]
+}
+
+###
+@cvId = {{createCv.response.body.$.id}}
+
+### un user ne voit que ses cvs
+GET {{baseUrl}}/cvs
+Authorization: Bearer {{userToken}}
+
+### un admin voit tous les cvs
+GET {{baseUrl}}/cvs
+Authorization: Bearer {{adminToken}}
+
+### seul le propriétaire modifie son cv (l'admin -> 403)
+PATCH {{baseUrl}}/cvs/{{cvId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "job": "Lead dev"
+}
+
+###
+PATCH {{baseUrl}}/cvs/{{cvId}}
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "job": "Lead dev"
+}
+
+###
+DELETE {{baseUrl}}/cvs/{{cvId}}
+Authorization: Bearer {{userToken}}
+
+
+############################################################
+# RolesGuard : routes réservées aux admins
+############################################################
+
+### lecture des skills : publique
+GET {{baseUrl}}/skills
+
+### ajout d'un skill par un user -> 403
+POST {{baseUrl}}/skills
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "designation": "Rust"
+}
+
+### ajout d'un skill par un admin -> 201
+POST {{baseUrl}}/skills
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "designation": "Rust"
+}
+
+### liste des users : admin uniquement
+GET {{baseUrl}}/users
+Authorization: Bearer {{userToken}}
+
+###
+GET {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
