@@ -1,8 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   DeepPartial,
   FindOptionsWhere,
   ObjectLiteral,
+  QueryFailedError,
   Repository,
 } from 'typeorm';
 import { notFoundMessage } from '../validation/error-messages.js';
@@ -45,7 +46,7 @@ export abstract class GenericCrudService<
 
   async create(dto: CreateDto): Promise<T> {
     const data = await this.toEntityData(dto);
-    const { id } = await this.repository.save(this.repository.create(data));
+    const { id } = await this.save(this.repository.create(data));
     // Relecture pour renvoyer l'entité complète (relations eager incluses).
     return this.findOne(id);
   }
@@ -58,13 +59,30 @@ export abstract class GenericCrudService<
     if (!entity) {
       throw new NotFoundException(notFoundMessage(this.resourceName, id));
     }
-    await this.repository.save(entity);
+    await this.save(entity);
     return this.findOne(id);
   }
 
   /** Suppression « soft » : l'enregistrement garde une date deletedAt. */
   async remove(id: number): Promise<void> {
     await this.repository.softRemove(await this.findOne(id));
+  }
+
+  /** Une valeur déjà utilisée sur une colonne unique donne un 409 au lieu d'un 500. */
+  private async save(entity: T): Promise<T> {
+    try {
+      return await this.repository.save(entity);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === 'ER_DUP_ENTRY'
+      ) {
+        throw new ConflictException(
+          `${this.resourceName} existe déjà avec cette valeur.`,
+        );
+      }
+      throw error;
+    }
   }
 
   /** Transforme un DTO en données d'entité. Par défaut : aucune transformation. */
