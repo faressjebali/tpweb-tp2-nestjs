@@ -39,7 +39,7 @@ User 1 ──── * Cv * ──── * Skill
 
 CRUD complet sur `/users`, `/skills` et `/cvs`. Le code est factorisé dans
 `GenericCrudService` (`src/common/crud`) dont héritent les trois services ;
-`CvService` redéfinit seulement la transformation de `userId` / `skillIds` en entités.
+`CvService` redéfinit seulement la transformation de `skillIds` (et, sur `master`, de `userId`) en entités.
 
 ### Authentification (branche `auth`)
 
