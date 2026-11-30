@@ -10,17 +10,24 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { UserId } from '../common/decorators/user-id.decorator.js';
+import { User } from '../auth/decorators/user.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Paginated } from '../common/dto/pagination.dto.js';
 import { CreateTodoDto } from './dto/create-todo.dto.js';
 import { SearchTodoDto } from './dto/search-todo.dto.js';
 import { UpdateTodoDto } from './dto/update-todo.dto.js';
+import { UserEntity } from '../user/user.entity.js';
 import { TodoEntity } from './todo.entity.js';
 import { TodoService, TodoStats } from './todo.service.js';
 
-/** Partie persistance : protégée par AuthMiddleware (header auth-user). */
+/**
+ * Partie persistance : AuthMiddleware est désactivé sur cette branche,
+ * la protection passe désormais par Passport (JwtAuthGuard).
+ */
 @Controller({ path: 'todos', version: '2' })
+@UseGuards(JwtAuthGuard)
 export class TodoController {
   constructor(private readonly todoService: TodoService) {}
 
@@ -43,7 +50,7 @@ export class TodoController {
   @Post()
   addTodo(
     @Body() dto: CreateTodoDto,
-    @UserId() userId: number,
+    @User() { id: userId }: UserEntity,
   ): Promise<TodoEntity> {
     return this.todoService.addTodo(dto, userId);
   }
@@ -52,7 +59,7 @@ export class TodoController {
   updateTodo(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateTodoDto,
-    @UserId() userId: number,
+    @User() { id: userId }: UserEntity,
   ): Promise<TodoEntity> {
     return this.todoService.updateTodo(id, dto, userId);
   }
@@ -61,7 +68,7 @@ export class TodoController {
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteTodo(
     @Param('id', ParseIntPipe) id: number,
-    @UserId() userId: number,
+    @User() { id: userId }: UserEntity,
   ): Promise<void> {
     return this.todoService.deleteTodo(id, userId);
   }
@@ -69,7 +76,7 @@ export class TodoController {
   @Delete(':id/soft')
   softDeleteTodo(
     @Param('id', ParseIntPipe) id: number,
-    @UserId() userId: number,
+    @User() { id: userId }: UserEntity,
   ): Promise<TodoEntity> {
     return this.todoService.softDeleteTodo(id, userId);
   }
@@ -77,7 +84,7 @@ export class TodoController {
   @Patch(':id/restore')
   restoreTodo(
     @Param('id', ParseIntPipe) id: number,
-    @UserId() userId: number,
+    @User() { id: userId }: UserEntity,
   ): Promise<TodoEntity> {
     return this.todoService.restoreTodo(id, userId);
   }

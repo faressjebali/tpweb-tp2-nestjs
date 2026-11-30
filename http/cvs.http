@@ -1,8 +1,12 @@
 ### TP2 — Gestionnaire de cvs : CRUD des users, skills et cvs.
 ### Pré-requis : docker compose up -d   puis   npm run start:dev
 ### Données fictives : npm run seed
+### Branche auth : /users est réservé aux admins, l'écriture des skills aussi,
+### et /cvs nécessite d'être connecté (voir auth.http pour obtenir les tokens).
 
 @baseUrl = http://localhost:3002
+@adminToken = COLLER_ICI_LE_TOKEN_ADMIN
+@userToken = COLLER_ICI_LE_TOKEN_USER
 
 
 ############################################################
@@ -11,6 +15,7 @@
 
 # @name createUser
 POST {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -24,6 +29,7 @@ Content-Type: application/json
 
 ### validation -> 400
 POST {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -34,12 +40,15 @@ Content-Type: application/json
 
 ###
 GET {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
 
 ###
 GET {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}
 
 ###
 PATCH {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -53,6 +62,7 @@ Content-Type: application/json
 
 # @name createSkill
 POST {{baseUrl}}/skills
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -64,6 +74,7 @@ Content-Type: application/json
 
 # @name createSkill2
 POST {{baseUrl}}/skills
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -78,6 +89,7 @@ GET {{baseUrl}}/skills
 
 ###
 PATCH {{baseUrl}}/skills/{{skillId2}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -91,6 +103,7 @@ Content-Type: application/json
 
 # @name createCv
 POST {{baseUrl}}/cvs
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -100,7 +113,6 @@ Content-Type: application/json
   "cin": "12345678",
   "job": "Etudiant",
   "path": "uploads/fares.png",
-  "userId": {{userId}},
   "skillIds": [{{skillId}}, {{skillId2}}]
 }
 
@@ -109,6 +121,7 @@ Content-Type: application/json
 
 ### validation -> 400 (age, cin, doublons dans skillIds)
 POST {{baseUrl}}/cvs
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -117,12 +130,12 @@ Content-Type: application/json
   "age": 10,
   "cin": "12ab",
   "job": "Dev",
-  "userId": {{userId}},
   "skillIds": [{{skillId}}, {{skillId}}]
 }
 
-### user inexistant -> 404
+### userId n'est plus accepté (propriétaire = user connecté) -> 400
 POST {{baseUrl}}/cvs
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -131,17 +144,20 @@ Content-Type: application/json
   "age": 30,
   "cin": "87654321",
   "job": "Dev",
-  "userId": 999999
+  "userId": 1
 }
 
 ### liste (user et skills chargés via eager)
 GET {{baseUrl}}/cvs
+Authorization: Bearer {{userToken}}
 
 ###
 GET {{baseUrl}}/cvs/{{cvId}}
+Authorization: Bearer {{userToken}}
 
 ### remplacer les skills du cv
 PATCH {{baseUrl}}/cvs/{{cvId}}
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -151,12 +167,16 @@ Content-Type: application/json
 
 ### suppression (soft) -> 204 puis 404
 DELETE {{baseUrl}}/cvs/{{cvId}}
+Authorization: Bearer {{userToken}}
 
 ###
 GET {{baseUrl}}/cvs/{{cvId}}
+Authorization: Bearer {{userToken}}
 
 ###
 DELETE {{baseUrl}}/skills/{{skillId2}}
+Authorization: Bearer {{adminToken}}
 
 ###
 DELETE {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}

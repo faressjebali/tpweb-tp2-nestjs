@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { ErrorMessages } from '../../common/validation/error-messages.js';
 
+/** Le propriétaire n'est pas dans le DTO : c'est le user connecté. */
 export class CreateCvDto {
   @IsNotEmpty({ message: ErrorMessages.required })
   @IsString({ message: ErrorMessages.isString })
@@ -46,12 +47,6 @@ export class CreateCvDto {
   @IsOptional()
   @IsString({ message: ErrorMessages.isString })
   path?: string;
-
-  /** Propriétaire du cv. */
-  @IsNotEmpty({ message: ErrorMessages.required })
-  @Type(() => Number)
-  @IsInt({ message: ErrorMessages.isInt })
-  userId: number;
 
   /** Identifiants des skills du cv. */
   @IsOptional()

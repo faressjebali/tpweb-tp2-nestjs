@@ -1,9 +1,4 @@
-import {
-  MiddlewareConsumer,
-  Module,
-  NestModule,
-  ValidationPipe,
-} from '@nestjs/common';
+import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -11,10 +6,9 @@ import { CommonModule } from './common/common.module.js';
 import { DemoModule } from './demo/demo.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthMiddleware } from './common/middlewares/auth.middleware.js';
+import { AuthModule } from './auth/auth.module.js';
 import { CvModule } from './cv/cv.module.js';
 import { SkillModule } from './skill/skill.module.js';
-import { TodoController } from './todo/todo.controller.js';
 import { TodoModule } from './todo/todo.module.js';
 import { UserModule } from './user/user.module.js';
 
@@ -43,6 +37,7 @@ import { UserModule } from './user/user.module.js';
     UserModule,
     SkillModule,
     CvModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [
@@ -57,9 +52,6 @@ import { UserModule } from './user/user.module.js';
     },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    // Uniquement le contrôleur Todo de la partie persistance (v2).
-    consumer.apply(AuthMiddleware).forRoutes(TodoController);
-  }
-}
+// AuthMiddleware (TP2, branche master) est désactivé : l'authentification
+// est maintenant gérée par Passport + JWT (AuthModule).
+export class AppModule {}

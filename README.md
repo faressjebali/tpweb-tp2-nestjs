@@ -5,6 +5,9 @@ Suite du [TP1](https://github.com/faressjebali/tpweb-tp1) : ce projet part de l'
 Énoncés : [`docs/enonce-tp1.pdf`](docs/enonce-tp1.pdf), [`docs/enonce-tp2.pdf`](docs/enonce-tp2.pdf)
 et [`docs/enonce-tp2-v2.pdf`](docs/enonce-tp2-v2.pdf).
 
+> **Branche `auth`** : authentification et autorisation (Passport + JWT), créée à partir
+> de `master`. Le middleware `auth-user` y est désactivé. Voir [Authentification](#authentification-branche-auth).
+
 ## Contenu
 
 ### API Todo (TP1)
@@ -36,7 +39,25 @@ User 1 ──── * Cv * ──── * Skill
 
 CRUD complet sur `/users`, `/skills` et `/cvs`. Le code est factorisé dans
 `GenericCrudService` (`src/common/crud`) dont héritent les trois services ;
-`CvService` redéfinit seulement la transformation de `userId` / `skillIds` en entités.
+`CvService` redéfinit seulement la transformation de `skillIds` (et, sur `master`, de `userId`) en entités.
+
+### Authentification (branche `auth`)
+
+- `AuthMiddleware` est désactivé (retiré de `AppModule`) ;
+- `User` : `username` (unique), `password` (haché avec bcrypt), `email` (unique), `role` ;
+- `AuthModule` : `POST /auth/register` et `POST /auth/login` (`{ identifier, password }`, identifier = username ou email)
+  qui renvoie `{ access_token }` signé avec `JwtService` (`JWT_SECRET`, 1 h) ;
+- `JwtStrategy` (Passport) lit le header `Authorization: Bearer <token>` et injecte le user dans `req.user`,
+  récupéré par le décorateur `@User()` ;
+- `JwtAuthGuard` protège `/cvs` et `/v2/todos` ;
+- `RolesGuard` + décorateur `@Roles(...)` : accès réservé aux rôles déclarés (`@Roles(Role.ADMIN)` sur `/users`
+  et sur l'écriture des `/skills`). Aucun rôle n'est codé en dur dans le guard et la colonne `role` est un
+  varchar : ajouter un rôle = ajouter une valeur à l'enum `Role` ;
+- cvs : le user connecté devient propriétaire, il ne voit / modifie / supprime que ses cvs (`403` sinon),
+  un admin récupère tous les cvs.
+
+Le seed crée un admin `admin` / `admin123` ; les users générés ont le mot de passe `password123`.
+Requêtes de test : `http/auth.http`.
 
 ### Seed
 
@@ -55,9 +76,10 @@ npm run seed
 
 ```
 docs/          énoncés
-http/          requêtes de test manuel (REST Client) : todos.http, cvs.http
+http/          requêtes de test manuel (REST Client) : todos.http, cvs.http, auth.http
 scripts/       génération d'un token JWT de test
 src/
+  auth/        (branche auth) AuthModule, JwtStrategy, guards, décorateurs @User / @Roles
   commands/    seed de la base (application standalone)
   common/      CommonModule (uuid), CRUD générique, middleware, décorateur, timestamps, pagination, messages d'erreur
   cv/ skill/ user/   modules du gestionnaire de cvs
